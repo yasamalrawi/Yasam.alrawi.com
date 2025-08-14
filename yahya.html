@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>محاسب جوال — يوسف الراوي</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#2d89ef">
+
+  <style>
+    :root{
+      --bg:#f4f6f9; --card:#ffffff; --accent:#2d89ef; --accent-dark:#1b5fa8;
+      --danger:#e74c3c; --muted:#777; --success:#27ae60; --warning:#f1c40f;
+    }
+    html,body{
+      height:100%;margin:0;
+      font-family:'Cairo', sans-serif;
+      direction:rtl; background:var(--bg); color:#333;
+    }
+    body{padding:14px; box-sizing:border-box;}
+    .container{max-width:950px; margin:auto;}
+    
+    header{text-align:center;margin-bottom:16px;}
+    header h1{margin:0; font-size:22px; color:var(--accent-dark); font-weight:700;}
+    header .subtitle{font-size:14px; color:var(--muted);}
+
+    .card{
+      background:var(--card);
+      border-radius:14px;
+      padding:14px;
+      box-shadow:0 4px 16px rgba(0,0,0,0.05);
+      margin-bottom:16px;
+    }
+    label{font-size:14px; font-weight:600; margin-bottom:4px; display:block;}
+    input[type="text"], input[type="date"]{
+      width:100%; padding:10px; font-size:15px;
+      border:1px solid #ddd; border-radius:8px; box-sizing:border-box;
+      transition:all .2s ease;
+    }
+    input:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(45,137,239,0.15);}
+    .row{display:flex; gap:10px; flex-wrap:wrap;}
+    .row>*{flex:1;}
+    button{
+      padding:10px 14px; border:none; border-radius:8px;
+      font-weight:600; font-size:15px; cursor:pointer;
+      transition:background .2s ease;
+    }
+    button.primary{background:var(--accent); color:#fff;}
+    button.primary:hover{background:var(--accent-dark);}
+    button.success{background:var(--success); color:#fff;}
+    button.danger{background:var(--danger); color:#fff;}
+    button.ghost{background:#fff; border:1px solid #ccc; color:var(--accent);}
+    button.warning{background:var(--warning); color:#000;}
+    .totals{display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;}
+    .totals div{
+      background:#f9fbff; padding:8px 10px; border-radius:8px;
+      font-weight:600; font-size:14px; color:var(--accent-dark);
+      border:1px solid #e1e7f0;
+    }
+    table{
+      width:100%; border-collapse:collapse; font-size:14px;
+      min-width:600px;
+    }
+    th,td{padding:10px; border-bottom:1px solid #eee; text-align:right;}
+    th{background:#f5f7fa; font-weight:700; color:#555;}
+    .actions button{margin-left:6px; font-size:13px; padding:6px 10px;}
+    .table-container{overflow-x:auto;}
+    footer{text-align:center; font-size:13px; color:var(--muted); margin-top:16px;}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>📒 محاسب جوال</h1>
+      <div class="subtitle">المحاسب: <strong>يحيى الراوي</strong></div>
+    </header>
+
+    <!-- إدخال بيانات -->
+    <section class="card">
+      <form id="receiptForm" onsubmit="return false;">
+        <div class="row">
+          <div>
+            <label>اسم التاجر</label>
+            <input id="merchant" type="text" placeholder="مثال: متجر الرافدين" required />
+          </div>
+          <div>
+            <label>المبلغ</label>
+            <input id="amount" type="text" inputmode="numeric" placeholder="0" required />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>تاريخ الاستلام</label>
+            <input id="receiveDate" type="date" />
+          </div>
+          <div style="display:flex; align-items:flex-end;">
+            <button class="primary" id="addBtn" style="width:100%;">💰 أضف استلام</button>
+          </div>
+        </div>
+        <div class="totals">
+          <div id="totalReceived">المجموع المستلم: 0 د.ع</div>
+          <div id="totalDeposited">المجموع المودَع: 0 د.ع</div>
+          <div id="balance">الرصيد: 0 د.ع</div>
+          <div id="searchTotal" style="color:var(--danger);">إجمالي نتائج البحث: 0 د.ع</div>
+        </div>
+      </form>
+    </section>
+
+    <!-- السجل + البحث -->
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+        <div style="font-weight:600; color:#555;">📜 سجل العمليات</div>
+        <input id="searchBox" type="text" placeholder="🔍 بحث باسم التاجر..." 
+               style="flex:1; max-width:250px; padding:8px; border:1px solid #ccc; border-radius:8px; font-size:14px;">
+        <div style="display:flex; gap:8px;">
+          <button id="downloadCsv" class="ghost">⬇️ تحميل (Excel)</button>
+          <button id="clearAll" class="danger">🗑️ مسح الكل</button>
+        </div>
+      </div>
+      <div class="table-container">
+        <table id="recordsTable">
+          <thead>
+            <tr>
+              <th>م</th>
+              <th>اسم التاجر</th>
+              <th>المبلغ</th>
+              <th>تاريخ الاستلام</th>
+              <th>تاريخ الإيداع</th>
+              <th>إجراءات</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>⚠️ البيانات تُخزن محليًا على جهازك فقط — الحقوق محفوظة يوسف الراوي</footer>
+  </div>
+
+<script>
+  function q(id){return document.getElementById(id)}
+  const STORAGE_KEY = 'mobile_accountant_records_v3'
+
+  function todayDateInputValue(){
+    let d=new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+  }
+  function nowIso(){return new Date().toISOString()}
+
+  function formatNumberWithCommas(num){
+    if(!num) return '';
+    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+
+  q('amount').addEventListener('input', function(){
+    let raw = this.value.replace(/[^0-9]/g, "");
+    this.value = formatNumberWithCommas(raw);
+  });
+
+  function toCents(v){
+    return Math.round(parseFloat(v.replace(/,/g, "")) * 100);
+  }
+
+  function fromCents(c){
+    let number = c / 100;
+    return number.toLocaleString("en-US") + " د.ع";
+  }
+
+  let records=[]
+  function load(){records=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]')}
+  function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(records))}
+  function addRecord(m,a,d){records.unshift({id:Date.now(),merchant:m,amount_cents:a,receiveDate:d,depositIso:null});save();render()}
+  function depositRecord(id){
+    let r=records.find(x=>x.id==id);
+    if(r){r.depositIso=nowIso();save();render()}
+  }
+  function deleteRecord(id){if(confirm('حذف العملية؟')){records=records.filter(r=>r.id!=id);save();render()}}
+  function clearAll(){if(confirm('مسح جميع السجلات؟')){records=[];save();render()}}
+  function isoToLocalDateTime(i){let d=new Date(i);return isNaN(d)?i:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
+  function escapeHtml(s){return s.replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+
+  function render(){
+    let tbody=document.querySelector('#recordsTable tbody');tbody.innerHTML=''
+    let searchTerm = q('searchBox').value.trim().toLowerCase();
+    let rec=0, dep=0, searchSum=0;
+
+    let filtered = records.filter(r => r.merchant.toLowerCase().includes(searchTerm));
+
+    filtered.forEach((r,i)=>{
+      rec+=r.amount_cents;
+      if(r.depositIso) dep+=r.amount_cents;
+      searchSum+=r.amount_cents;
+
+      let tr=document.createElement('tr')
+      tr.innerHTML=`<td>${filtered.length-i}</td>
+      <td>${escapeHtml(r.merchant)}</td>
+      <td>${fromCents(r.amount_cents)}</td>
+      <td>${r.receiveDate}</td>
+      <td>${r.depositIso?isoToLocalDateTime(r.depositIso):'—'}</td>
+      <td class="actions">
+        ${r.depositIso?'<button class="success" disabled>✔️ مودَع</button>':`<button class="warning" onclick="depositRecord(${r.id})">إيداع</button>`}
+        <button class="danger" onclick="deleteRecord(${r.id})">حذف</button>
+      </td>`
+      tbody.appendChild(tr)
+    });
+
+    // تحديث الإجماليات
+    let totalRec = records.reduce((sum, r) => sum + r.amount_cents, 0);
+    let totalDep = records.filter(r => r.depositIso).reduce((sum, r) => sum + r.amount_cents, 0);
+    q('totalReceived').textContent='المجموع المستلم: '+fromCents(totalRec)
+    q('totalDeposited').textContent='المجموع المودَع: '+fromCents(totalDep)
+    q('balance').textContent='الرصيد: '+fromCents(totalRec-totalDep)
+    q('searchTotal').textContent='إجمالي نتائج البحث: '+fromCents(searchSum)
+  }
+
+  function downloadCSV(){
+    if(!records.length)return alert('لا توجد بيانات')
+    let rows=[['م','اسم التاجر','المبلغ','تاريخ الاستلام','تاريخ الإيداع']]
+    records.slice().reverse().forEach((r,i)=>rows.push([
+      i+1,
+      r.merchant,
+      fromCents(r.amount_cents),
+      r.receiveDate,
+      r.depositIso?isoToLocalDateTime(r.depositIso):''
+    ]))
+    let csv='\uFEFF'+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\r\n')
+    let blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob)
+    let a=document.createElement('a');a.href=url;a.download='records.csv';a.click();URL.revokeObjectURL(url)
+  }
+
+  (function init(){
+    load();render();q('receiveDate').value=todayDateInputValue()
+    q('addBtn').onclick=()=>{
+      let m=q('merchant').value.trim(),a=q('amount').value,d=q('receiveDate').value;
+      if(!m||!a||!d)return alert('أكمل الحقول');
+      addRecord(m,toCents(a),d);
+      q('merchant').value='';q('amount').value='';
+    }
+    q('downloadCsv').onclick=downloadCSV
+    q('clearAll').onclick=clearAll
+    q('searchBox').addEventListener('input', render);
+
+    // تسجيل Service Worker
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.register('sw.js')
+        .then(()=>console.log('Service Worker Registered'))
+        .catch(err=>console.log('SW registration failed', err));
+    }
+  })();
+</script>
+</body>
+</html>
